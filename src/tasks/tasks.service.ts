@@ -1,60 +1,40 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
-import { Task, TaskDocument } from './schemas/task.schema';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { TasksRepository } from './tasks.repository';
 
 @Injectable()
 export class TasksService {
   constructor(
-    @InjectModel(Task.name) private taskModel: Model<TaskDocument>,
+    private tasksRepository: TasksRepository, // ← Now using Repository
   ) {}
 
-  async create(createTaskDto: CreateTaskDto, userId: string): Promise<Task> {
-    const newTask = new this.taskModel({
-      ...createTaskDto,
-      userId: new Types.ObjectId(userId), // Link task to user
-    });
-    return newTask.save();
+  async create(createTaskDto: CreateTaskDto, userId: string) {
+    return this.tasksRepository.create(createTaskDto, userId);
   }
 
-  async findAll(userId: string): Promise<Task[]> {
-    // Only return tasks belonging to this user
-    return this.taskModel.find({ userId: new Types.ObjectId(userId) }).exec();
+  async findAll(userId: string) {
+    return this.tasksRepository.findAll(userId);
   }
 
-  async findOne(id: string, userId: string): Promise<Task> {
-    const task = await this.taskModel.findOne({
-      _id: id,
-      userId: new Types.ObjectId(userId),
-    }).exec();
-
+  async findOne(id: string, userId: string) {
+    const task = await this.tasksRepository.findOne(id, userId);
     if (!task) {
       throw new NotFoundException('Task not found');
     }
     return task;
   }
 
-  async update(id: string, updateTaskDto: UpdateTaskDto, userId: string): Promise<Task> {
-    const task = await this.taskModel.findOneAndUpdate(
-      { _id: id, userId: new Types.ObjectId(userId) },
-      updateTaskDto,
-      { new: true },
-    ).exec();
-
+  async update(id: string, updateTaskDto: UpdateTaskDto, userId: string) {
+    const task = await this.tasksRepository.update(id, userId, updateTaskDto);
     if (!task) {
       throw new NotFoundException('Task not found');
     }
     return task;
   }
 
-  async delete(id: string, userId: string): Promise<Task> {
-    const task = await this.taskModel.findOneAndDelete({
-      _id: id,
-      userId: new Types.ObjectId(userId),
-    }).exec();
-
+  async delete(id: string, userId: string) {
+    const task = await this.tasksRepository.delete(id, userId);
     if (!task) {
       throw new NotFoundException('Task not found');
     }
